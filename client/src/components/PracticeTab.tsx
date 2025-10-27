@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,22 +11,60 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import ShapeDiagram from "./ShapeDiagram";
+import UnitConverter from "./UnitConverter";
 import { Calculator, CheckCircle, AlertCircle } from "lucide-react";
+import type { Shape, CalculationHistory } from "@shared/schema";
 
-type Shape = "circle" | "triangle" | "rectangle";
-
-const shapeLabels = {
+const shapeLabels: Record<Shape, string> = {
   circle: "Círculo",
   triangle: "Triángulo",
   rectangle: "Rectángulo",
+  trapezoid: "Trapecio Isósceles",
+  parallelogram: "Paralelogramo",
+  ellipse: "Elipse",
+  pentagon: "Pentágono Regular",
+  hexagon: "Hexágono Regular",
 };
 
-export default function PracticeTab() {
+const shapeInputs: Record<Shape, Array<{ key: string; label: string; placeholder: string }>> = {
+  circle: [{ key: "radius", label: "Radio", placeholder: "Ej: 5" }],
+  triangle: [
+    { key: "base", label: "Base", placeholder: "Ej: 8" },
+    { key: "height", label: "Altura", placeholder: "Ej: 6" },
+  ],
+  rectangle: [
+    { key: "base", label: "Base", placeholder: "Ej: 8" },
+    { key: "height", label: "Altura", placeholder: "Ej: 6" },
+  ],
+  trapezoid: [
+    { key: "base1", label: "Base Mayor", placeholder: "Ej: 10" },
+    { key: "base2", label: "Base Menor", placeholder: "Ej: 6" },
+    { key: "height", label: "Altura", placeholder: "Ej: 4" },
+    { key: "side", label: "Lado (para perímetro)", placeholder: "Ej: 5" },
+  ],
+  parallelogram: [
+    { key: "base", label: "Base", placeholder: "Ej: 8" },
+    { key: "height", label: "Altura", placeholder: "Ej: 5" },
+    { key: "side", label: "Lado (para perímetro)", placeholder: "Ej: 6" },
+  ],
+  ellipse: [
+    { key: "semiMajor", label: "Semieje Mayor", placeholder: "Ej: 7" },
+    { key: "semiMinor", label: "Semieje Menor", placeholder: "Ej: 4" },
+  ],
+  pentagon: [{ key: "sideLength", label: "Lado", placeholder: "Ej: 5" }],
+  hexagon: [{ key: "sideLength", label: "Lado", placeholder: "Ej: 5" }],
+};
+
+type PracticeTabProps = {
+  onAddToHistory?: (calculation: CalculationHistory) => void;
+};
+
+export default function PracticeTab({ onAddToHistory }: PracticeTabProps) {
   const [shape, setShape] = useState<Shape>("circle");
   const [dimensions, setDimensions] = useState<Record<string, string>>({
     radius: "",
   });
-  const [result, setResult] = useState<{ area: number; formula: string } | null>(null);
+  const [result, setResult] = useState<{ area: number; perimeter: number; areaFormula: string; perimeterFormula: string } | null>(null);
   const [error, setError] = useState<string>("");
 
   const handleShapeChange = (newShape: Shape) => {
@@ -34,11 +72,11 @@ export default function PracticeTab() {
     setResult(null);
     setError("");
     
-    if (newShape === "circle") {
-      setDimensions({ radius: "" });
-    } else {
-      setDimensions({ base: "", height: "" });
-    }
+    const newDimensions: Record<string, string> = {};
+    shapeInputs[newShape].forEach((input) => {
+      newDimensions[input.key] = "";
+    });
+    setDimensions(newDimensions);
   };
 
   const handleDimensionChange = (key: string, value: string) => {
@@ -50,41 +88,113 @@ export default function PracticeTab() {
     setError("");
     
     try {
-      if (shape === "circle") {
-        const radius = parseFloat(dimensions.radius);
-        if (isNaN(radius) || radius <= 0) {
-          setError("Por favor, ingresa un radio válido mayor a 0");
-          setResult(null);
-          return;
+      const dims: Record<string, number> = {};
+      let hasError = false;
+      
+      shapeInputs[shape].forEach((input) => {
+        const value = parseFloat(dimensions[input.key]);
+        if (!input.label.includes("para perímetro")) {
+          if (isNaN(value) || value <= 0) {
+            hasError = true;
+          }
         }
-        const area = Math.PI * radius * radius;
-        setResult({
+        if (!isNaN(value) && value > 0) {
+          dims[input.key] = value;
+        }
+      });
+      
+      if (hasError) {
+        setError("Por favor, ingresa valores válidos mayores a 0 en todos los campos requeridos");
+        setResult(null);
+        return;
+      }
+      
+      let area = 0;
+      let perimeter = 0;
+      let areaFormula = "";
+      let perimeterFormula = "";
+      
+      switch (shape) {
+        case "circle":
+          area = Math.PI * dims.radius * dims.radius;
+          perimeter = 2 * Math.PI * dims.radius;
+          areaFormula = `π × ${dims.radius}² = ${area.toFixed(2)}`;
+          perimeterFormula = `2π × ${dims.radius} = ${perimeter.toFixed(2)}`;
+          break;
+          
+        case "triangle":
+          area = (dims.base * dims.height) / 2;
+          areaFormula = `(${dims.base} × ${dims.height}) / 2 = ${area.toFixed(2)}`;
+          perimeter = 0;
+          perimeterFormula = "Se requieren las medidas de los 3 lados";
+          break;
+          
+        case "rectangle":
+          area = dims.base * dims.height;
+          perimeter = 2 * (dims.base + dims.height);
+          areaFormula = `${dims.base} × ${dims.height} = ${area.toFixed(2)}`;
+          perimeterFormula = `2(${dims.base} + ${dims.height}) = ${perimeter.toFixed(2)}`;
+          break;
+          
+        case "trapezoid":
+          area = ((dims.base1 + dims.base2) * dims.height) / 2;
+          areaFormula = `((${dims.base1} + ${dims.base2}) × ${dims.height}) / 2 = ${area.toFixed(2)}`;
+          if (dims.side) {
+            perimeter = dims.base1 + dims.base2 + 2 * dims.side;
+            perimeterFormula = `${dims.base1} + ${dims.base2} + 2(${dims.side}) = ${perimeter.toFixed(2)}`;
+          } else {
+            perimeter = 0;
+            perimeterFormula = "Ingresa la medida del lado para calcular";
+          }
+          break;
+          
+        case "parallelogram":
+          area = dims.base * dims.height;
+          areaFormula = `${dims.base} × ${dims.height} = ${area.toFixed(2)}`;
+          if (dims.side) {
+            perimeter = 2 * (dims.base + dims.side);
+            perimeterFormula = `2(${dims.base} + ${dims.side}) = ${perimeter.toFixed(2)}`;
+          } else {
+            perimeter = 0;
+            perimeterFormula = "Ingresa la medida del lado para calcular";
+          }
+          break;
+          
+        case "ellipse":
+          area = Math.PI * dims.semiMajor * dims.semiMinor;
+          areaFormula = `π × ${dims.semiMajor} × ${dims.semiMinor} = ${area.toFixed(2)}`;
+          const h = ((dims.semiMajor - dims.semiMinor) ** 2) / ((dims.semiMajor + dims.semiMinor) ** 2);
+          perimeter = Math.PI * (dims.semiMajor + dims.semiMinor) * (1 + (3 * h) / (10 + Math.sqrt(4 - 3 * h)));
+          perimeterFormula = `Aproximado = ${perimeter.toFixed(2)}`;
+          break;
+          
+        case "pentagon":
+          const apothem5 = dims.sideLength / (2 * Math.tan(Math.PI / 5));
+          perimeter = 5 * dims.sideLength;
+          area = (perimeter * apothem5) / 2;
+          areaFormula = `(5 × ${dims.sideLength} × ${apothem5.toFixed(2)}) / 2 = ${area.toFixed(2)}`;
+          perimeterFormula = `5 × ${dims.sideLength} = ${perimeter.toFixed(2)}`;
+          break;
+          
+        case "hexagon":
+          area = (3 * Math.sqrt(3) / 2) * dims.sideLength * dims.sideLength;
+          perimeter = 6 * dims.sideLength;
+          areaFormula = `(3√3 / 2) × ${dims.sideLength}² = ${area.toFixed(2)}`;
+          perimeterFormula = `6 × ${dims.sideLength} = ${perimeter.toFixed(2)}`;
+          break;
+      }
+      
+      setResult({ area, perimeter, areaFormula, perimeterFormula });
+      
+      if (onAddToHistory) {
+        onAddToHistory({
+          id: Date.now().toString(),
+          shape,
+          dimensions: dims,
           area,
-          formula: `π × ${radius}² = ${area.toFixed(2)}`,
+          perimeter,
+          timestamp: Date.now(),
         });
-      } else {
-        const base = parseFloat(dimensions.base);
-        const height = parseFloat(dimensions.height);
-        
-        if (isNaN(base) || base <= 0 || isNaN(height) || height <= 0) {
-          setError("Por favor, ingresa valores válidos mayores a 0");
-          setResult(null);
-          return;
-        }
-        
-        if (shape === "triangle") {
-          const area = (base * height) / 2;
-          setResult({
-            area,
-            formula: `(${base} × ${height}) / 2 = ${area.toFixed(2)}`,
-          });
-        } else {
-          const area = base * height;
-          setResult({
-            area,
-            formula: `${base} × ${height} = ${area.toFixed(2)}`,
-          });
-        }
       }
     } catch (err) {
       setError("¡Error! Ingresa valores numéricos válidos.");
@@ -104,9 +214,22 @@ export default function PracticeTab() {
     
     if (shape === "circle" && !dims.radius) {
       dims.radius = 50;
-    } else if (shape !== "circle") {
+    } else if (shape === "triangle" || shape === "rectangle") {
       if (!dims.base) dims.base = 80;
       if (!dims.height) dims.height = 60;
+    } else if (shape === "trapezoid") {
+      if (!dims.base1) dims.base1 = 80;
+      if (!dims.base2) dims.base2 = 50;
+      if (!dims.height) dims.height = 60;
+    } else if (shape === "parallelogram") {
+      if (!dims.base) dims.base = 80;
+      if (!dims.height) dims.height = 60;
+      if (!dims.side) dims.side = 70;
+    } else if (shape === "ellipse") {
+      if (!dims.semiMajor) dims.semiMajor = 70;
+      if (!dims.semiMinor) dims.semiMinor = 40;
+    } else if (shape === "pentagon" || shape === "hexagon") {
+      if (!dims.sideLength) dims.sideLength = 60;
     }
     
     return dims;
@@ -124,67 +247,34 @@ export default function PracticeTab() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="circle" data-testid="option-circle">Círculo</SelectItem>
-              <SelectItem value="triangle" data-testid="option-triangle">Triángulo</SelectItem>
-              <SelectItem value="rectangle" data-testid="option-rectangle">Rectángulo</SelectItem>
+              {Object.entries(shapeLabels).map(([key, label]) => (
+                <SelectItem key={key} value={key} data-testid={`option-${key}`}>
+                  {label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
 
         <div className="space-y-4">
-          {shape === "circle" ? (
-            <div className="space-y-2">
-              <Label htmlFor="radius" className="text-sm font-medium">
-                Radio:
+          {shapeInputs[shape].map((input) => (
+            <div key={input.key} className="space-y-2">
+              <Label htmlFor={input.key} className="text-sm font-medium">
+                {input.label}:
               </Label>
               <Input
-                id="radius"
+                id={input.key}
                 type="number"
-                placeholder="Ej: 5"
-                value={dimensions.radius}
-                onChange={(e) => handleDimensionChange("radius", e.target.value)}
+                placeholder={input.placeholder}
+                value={dimensions[input.key] || ""}
+                onChange={(e) => handleDimensionChange(input.key, e.target.value)}
                 className="h-12"
                 min="0"
                 step="0.1"
-                data-testid="input-radius"
+                data-testid={`input-${input.key}`}
               />
             </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="base" className="text-sm font-medium">
-                  Base:
-                </Label>
-                <Input
-                  id="base"
-                  type="number"
-                  placeholder="Ej: 8"
-                  value={dimensions.base}
-                  onChange={(e) => handleDimensionChange("base", e.target.value)}
-                  className="h-12"
-                  min="0"
-                  step="0.1"
-                  data-testid="input-base"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="height" className="text-sm font-medium">
-                  Altura:
-                </Label>
-                <Input
-                  id="height"
-                  type="number"
-                  placeholder="Ej: 6"
-                  value={dimensions.height}
-                  onChange={(e) => handleDimensionChange("height", e.target.value)}
-                  className="h-12"
-                  min="0"
-                  step="0.1"
-                  data-testid="input-height"
-                />
-              </div>
-            </>
-          )}
+          ))}
         </div>
 
         <Button
@@ -193,7 +283,7 @@ export default function PracticeTab() {
           data-testid="button-calculate"
         >
           <Calculator className="w-4 h-4 mr-2" />
-          Calcular Área
+          Calcular Área y Perímetro
         </Button>
 
         {error && (
@@ -207,24 +297,46 @@ export default function PracticeTab() {
 
         {result && (
           <Card className="p-6 bg-primary/5 border-primary/30" data-testid="result-card">
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <CheckCircle className="w-5 h-5 text-primary" />
                 <h3 className="font-bold text-lg">Resultado</h3>
               </div>
               
-              <div className="space-y-1">
-                <p className="text-sm text-muted-foreground">Cálculo:</p>
-                <p className="font-mono text-base">{result.formula}</p>
-              </div>
-              
-              <div className="pt-2 border-t">
-                <p className="text-sm text-muted-foreground mb-1">
-                  Área del {shapeLabels[shape].toLowerCase()}:
-                </p>
-                <p className="text-xl font-bold text-primary" data-testid="text-area-result">
-                  {result.area.toFixed(2)} unidades²
-                </p>
+              <div className="space-y-3">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Área - Cálculo:</p>
+                  <p className="font-mono text-base">{result.areaFormula}</p>
+                </div>
+                
+                <div className="pt-2 border-t">
+                  <p className="text-sm text-muted-foreground mb-1">
+                    Área del {shapeLabels[shape].toLowerCase()}:
+                  </p>
+                  <p className="text-xl font-bold text-primary" data-testid="text-area-result">
+                    {result.area.toFixed(2)} unidades²
+                  </p>
+                </div>
+
+                <div className="pt-2 border-t">
+                  <p className="text-sm text-muted-foreground mb-1">Perímetro - Cálculo:</p>
+                  <p className="font-mono text-base">{result.perimeterFormula}</p>
+                </div>
+                
+                <div className="pt-2 border-t">
+                  <p className="text-sm text-muted-foreground mb-1">
+                    Perímetro del {shapeLabels[shape].toLowerCase()}:
+                  </p>
+                  {result.perimeter > 0 ? (
+                    <p className="text-xl font-bold text-primary" data-testid="text-perimeter-result">
+                      {result.perimeter.toFixed(2)} unidades
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground italic" data-testid="text-perimeter-unavailable">
+                      {result.perimeterFormula}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </Card>
