@@ -1,0 +1,105 @@
+import tkinter as tk
+from tkinter import ttk
+import math
+
+class AreaCalculator:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Calculadora de Áreas Geométricas")
+        
+        # Crear pestañas
+        self.notebook = ttk.Notebook(root)
+        
+        # Pestaña de Teoría
+        self.theory_frame = ttk.Frame(self.notebook)
+        self.add_theory_content()
+        
+        # Pestaña de Práctica
+        self.practice_frame = ttk.Frame(self.notebook)
+        self.add_practice_content()
+        
+        self.notebook.add(self.theory_frame, text="Teoría")
+        self.notebook.add(self.practice_frame, text="Práctica")
+        self.notebook.pack(expand=True, fill='both')
+
+    def add_theory_content(self):
+        theory_text = """
+        FÓRMULAS DE ÁREAS:
+        
+        CÍRCULO:
+        Área = π × radio²
+        Ejemplo: radio = 3 → Área = 3.1416 × 9 ≈ 28.27
+        
+        TRIÁNGULO:
+        Área = (base × altura) / 2
+        Ejemplo: base=4, altura=5 → Área = (4×5)/2 = 10
+        
+        RECTÁNGULO:
+        Área = base × altura
+        Ejemplo: base=6, altura=3 → Área = 18
+        """
+        tk.Label(self.theory_frame, text=theory_text, justify=tk.LEFT, font=("Arial", 12)).pack(padx=10, pady=10)
+
+    def add_practice_content(self):
+        # Selección de figura
+        tk.Label(self.practice_frame, text="Selecciona una figura:").grid(row=0, column=0, pady=10)
+        self.figure = tk.StringVar(value="Círculo")
+        figures = ["Círculo", "Triángulo", "Rectángulo"]
+        ttk.Combobox(self.practice_frame, values=figures, textvariable=self.figure, state="readonly").grid(row=0, column=1)
+        
+        # Inputs dinámicos
+        self.input_frame = ttk.Frame(self.practice_frame)
+        self.input_frame.grid(row=1, column=0, columnspan=2, pady=10)
+        self.create_inputs()
+        
+        # Botón de cálculo
+        ttk.Button(self.practice_frame, text="Calcular Área", command=self.calculate_area).grid(row=2, column=0, columnspan=2, pady=10)
+        
+        # Resultado
+        self.result_label = tk.Label(self.practice_frame, text="", font=("Arial", 12, "bold"))
+        self.result_label.grid(row=3, column=0, columnspan=2)
+
+        # Actualizar inputs al cambiar figura
+        self.figure.trace_add("write", self.update_inputs)
+
+    def create_inputs(self):
+        self.inputs = {}
+        self.labels = {}
+        self.entries = {}
+        params = {"Círculo": ["Radio"], "Triángulo": ["Base", "Altura"], "Rectángulo": ["Base", "Altura"]}
+        current_fig = self.figure.get()
+        for i, param in enumerate(params[current_fig]):
+            self.labels[param] = tk.Label(self.input_frame, text=param + ":")
+            self.labels[param].grid(row=i, column=0, sticky="e")
+            self.entries[param] = tk.Entry(self.input_frame)
+            self.entries[param].grid(row=i, column=1, pady=5)
+
+    def update_inputs(self, *args):
+        for widget in self.input_frame.winfo_children():
+            widget.destroy()
+        self.create_inputs()
+
+    def calculate_area(self):
+        try:
+            fig = self.figure.get()
+            if fig == "Círculo":
+                r = float(self.entries["Radio"].get())
+                area = math.pi * r ** 2
+                self.result_label.config(text=f"Área del círculo: {area:.2f}")
+            elif fig == "Triángulo":
+                b = float(self.entries["Base"].get())
+                h = float(self.entries["Altura"].get())
+                area = (b * h) / 2
+                self.result_label.config(text=f"Área del triángulo: {area:.2f}")
+            elif fig == "Rectángulo":
+                b = float(self.entries["Base"].get())
+                h = float(self.entries["Altura"].get())
+                area = b * h
+                self.result_label.config(text=f"Área del rectángulo: {area:.2f}")
+        except ValueError:
+            self.result_label.config(text="¡Error! Ingresa valores numéricos válidos.")
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = AreaCalculator(root)
+    root.mainloop()
